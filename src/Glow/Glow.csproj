@@ -14,7 +14,7 @@
     <NoWarn>$(NoWarn);WFAC010;CA1416</NoWarn>
 
     <!-- What Windows shows in the file's Properties → Details. -->
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Product>Glow</Product>
     <AssemblyTitle>Glow</AssemblyTitle>
     <Description>Ctrl+F for the whole screen: every match glows, on every monitor.</Description>
