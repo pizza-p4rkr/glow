@@ -27,7 +27,7 @@ internal static class Program
             AppIcon.Export(args[1]);
             return;
         }
-        if (args.Length == 1 && args[0] is "--quit" or "--reload" or "--open")
+        if (args.Length == 1 && args[0] is "--quit" or "--reload" or "--open" or "--close")
         {
             Send(args[0][2..]);
             return;
@@ -73,6 +73,8 @@ internal sealed class GlowApp : ApplicationContext
     readonly Pill _pill = new();
     readonly List<Overlay> _overlays = new();
     readonly System.Windows.Forms.Timer _refresh = new();
+    /// <summary>A moment after closing: hand the OCR engines and screenshot memory back to Windows.</summary>
+    readonly System.Windows.Forms.Timer _tidy = new() { Interval = 2000 };
     string _keyText = "";
     bool _keyOk;
 
@@ -95,6 +97,7 @@ internal sealed class GlowApp : ApplicationContext
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         _sink = new HotkeySink(() => { if (_open) Close(restore: true); else Open(); });
         _refresh.Tick += (_, _) => { for (int i = 0; i < _overlays.Count; i++) Scan(i); };
+        _tidy.Tick += (_, _) => { _tidy.Stop(); if (!_open) Tidy(); };
 
         _pill.QueryChanged += _ => Rematch();
         _pill.Step += Step;
@@ -171,6 +174,7 @@ internal sealed class GlowApp : ApplicationContext
             Bind();
         }
         _open = true;
+        _tidy.Stop();
         _session++;
         _clock.Restart();
         _prev = GetForegroundWindow();
@@ -214,7 +218,32 @@ internal sealed class GlowApp : ApplicationContext
         // Forget everything that was read off the screen.
         _text = Array.Empty<Dictionary<string, OcrLine[]>>();
         _matches.Clear();
+        _tidy.Start();
         Log.Write($"closed ({(restore ? "Esc, focus given back" : "clicked away")}) after {_clock.ElapsedMilliseconds} ms ({note})");
+    }
+
+    /// <summary>
+    /// Glow sits in the tray all day, so it shouldn't keep a search's worth of memory. Each read makes a
+    /// full-monitor screenshot (~15 MB at 1440p) and every language keeps an OCR engine (tens of MB); .NET
+    /// keeps freed memory for reuse instead of returning it. So once the pill has been closed for a moment
+    /// (late OCR results have landed), drop the engines and do one compacting collection that gives the
+    /// memory back. The next open makes new engines, which costs about 0.1 s.
+    /// </summary>
+    void Tidy()
+    {
+        long before = PrivateMb();
+        Scanner.Release();
+        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();     // the OCR engines' native memory is freed by their finalizers
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        Log.Write($"tidied: {before} MB -> {PrivateMb()} MB private");
+    }
+
+    static long PrivateMb()
+    {
+        using var p = Process.GetCurrentProcess();
+        return p.PrivateMemorySize64 / (1024 * 1024);
     }
 
     void DropOverlays()

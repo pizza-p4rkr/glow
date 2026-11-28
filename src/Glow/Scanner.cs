@@ -27,6 +27,14 @@ internal static class Scanner
         return changed;
     }
     static readonly ConcurrentDictionary<string, ConcurrentBag<OcrEngine>> Pool = new();
+    static int _poolGen;
+
+    /// <summary>Forget the OCR engines (each holds tens of MB of models). A read still running keeps its own.</summary>
+    public static void Release()
+    {
+        Interlocked.Increment(ref _poolGen);
+        Pool.Clear();
+    }
 
     static IReadOnlyList<string> FindLanguages()
     {
@@ -70,6 +78,7 @@ internal static class Scanner
     /// <summary>OCR the pixels in one language; boxes come back in screen coordinates.</summary>
     public static async Task<OcrLine[]> Read(byte[] px, Rectangle bounds, string tag)
     {
+        int gen = Volatile.Read(ref _poolGen);
         var bag = Pool.GetOrAdd(tag, _ => new ConcurrentBag<OcrEngine>());
         if (!bag.TryTake(out var engine))
             engine = OcrEngine.TryCreateFromLanguage(new Windows.Globalization.Language(tag))
@@ -93,6 +102,6 @@ internal static class Scanner
             }
             return lines.ToArray();
         }
-        finally { bag.Add(engine); }
+        finally { if (gen == Volatile.Read(ref _poolGen)) bag.Add(engine); }
     }
 }
