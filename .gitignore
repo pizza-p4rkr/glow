@@ -1,0 +1,7 @@
+bin/
+obj/
+*.user
+.vs/
+_t/
+# Local only: lets the author's own launcher find Glow.
+switchboard.json

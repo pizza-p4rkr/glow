@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- The Windows 10 SDK projection is for Windows' own OCR (Windows.Media.Ocr). -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Glow</RootNamespace>
+    <AssemblyName>Glow</AssemblyName>
+    <NoWarn>$(NoWarn);WFAC010;CA1416</NoWarn>
+
+    <!-- What Windows shows in the file's Properties → Details. -->
+    <Version>1.0.0</Version>
+    <Product>Glow</Product>
+    <AssemblyTitle>Glow</AssemblyTitle>
+    <Description>Ctrl+F for the whole screen: every match glows, on every monitor.</Description>
+    <Company>p4rkr</Company>
+    <Authors>p4rkr</Authors>
+    <Copyright>Copyright (c) 2026 p4rkr. MIT License.</Copyright>
+    <ApplicationIcon Condition="Exists('Glow.ico')">Glow.ico</ApplicationIcon>
+
+    <!-- Reproducible, no local paths baked into the exe. -->
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=Glow</PathMap>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <!-- `dotnet publish -c Release`: one Glow.exe with .NET inside, nothing else to install. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- Uncompressed on purpose: Windows maps it straight from disk instead of unpacking it into RAM.
+         The release ships it zipped, so the download stays small. -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Not invariant: Glow names OCR languages and folds Arabic text, which needs real cultures (Windows NLS). -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>
