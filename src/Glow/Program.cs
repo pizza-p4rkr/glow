@@ -118,6 +118,8 @@ internal sealed class GlowApp : ApplicationContext
         {
             Settings.Current.Welcomed = true;
             Settings.Save(Settings.Current);
+            // The README promises Glow starts with Windows from the first run (tray to turn it off).
+            if (!Startup.Enabled) Startup.Set(true);
             Hello();
         }
         else if (!atStartup) Hello();
